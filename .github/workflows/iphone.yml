@@ -21,7 +21,7 @@ jobs:
   simulator:
     if: github.event.repository.private == false
     runs-on: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
-    timeout-minutes: 32
+    timeout-minutes: 41
     steps:
       - uses: actions/checkout@v5
         with:
@@ -64,44 +64,74 @@ jobs:
           xcrun simctl install "$device" "$APP_PATH"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
       - name: Capture 16 simulator screens with synthetic data
-        timeout-minutes: 14
+        timeout-minutes: 21
         run: |
           set -euo pipefail
           device="$DEVICE"
+          # A slow simulator can still be showing its blank launch screen.
+          # Inspect the central pixels, ignoring the status and gesture bars.
+          cat > "$RUNNER_TEMP/content.swift" <<'SWIFT'
+          import Foundation
+          import CoreGraphics
+          import ImageIO
+          let file = URL(fileURLWithPath: CommandLine.arguments[1])
+          guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+                let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+                let ctx = CGContext(data:nil, width:80, height:160, bitsPerComponent:8,
+                                    bytesPerRow:80, space:CGColorSpaceCreateDeviceGray(), bitmapInfo:0),
+                let data = ctx.data else { exit(2) }
+          ctx.interpolationQuality = .high
+          ctx.draw(image, in:CGRect(x:0,y:0,width:80,height:160))
+          let pixels = data.assumingMemoryBound(to:UInt8.self)
+          var dark = 0, light = 0
+          for i in (80*17)..<(80*143) {
+              if pixels[i] < 210 { dark += 1 }
+              if pixels[i] > 225 { light += 1 }
+          }
+          print("Preview contrast samples",dark,light)
+          exit(dark > 80 && light > 80 ? 0 : 1)
+          SWIFT
+          xcrun --sdk macosx swiftc "$RUNNER_TEMP/content.swift" -o "$RUNNER_TEMP/content"
           xcrun simctl launch "$device" studio.maded.ProgresPro
-          sleep 7
+          sleep 12
           for screen in tour sign-in home marks assessment card expanded schedule more profile rewind calculator skins dates archive arabic; do
             export SIMCTL_CHILD_SCREEN="$screen"
             if [[ "$screen" != tour ]]; then
               args=(--preview-dashboard)
               if [[ "$screen" == sign-in ]]; then args=(--sign-in); fi
               xcrun simctl launch --terminate-running-process "$device" studio.maded.ProgresPro "${args[@]}"
-              sleep 5
+              sleep 10
             fi
-            xcrun simctl io "$device" screenshot "preview/$screen.png"
-            test -s "preview/$screen.png"
+            ok=no
+            for attempt in 1 2 3; do
+              xcrun simctl io "$device" screenshot "preview/$screen.png"
+              if "$RUNNER_TEMP/content" "preview/$screen.png"; then ok=yes; break; fi
+              echo "Waiting for $screen to finish rendering"
+              sleep 6
+            done
+            if [[ $ok != yes ]]; then echo "::error::Empty capture for $screen"; exit 1; fi
             xcrun simctl spawn "$device" launchctl list | grep -F 'studio.maded.ProgresPro'
           done
       - name: Record launch with a bounded shutdown
-        timeout-minutes: 2
+        timeout-minutes: 3
         run: |
           python3 - <<'PY'
           import os, signal, subprocess, time
           device = os.environ["DEVICE"]
           sim = ["xcrun","simctl"]
-          subprocess.run(sim+["terminate",device,"studio.maded.ProgresPro"],timeout=15)
+          subprocess.run(sim+["terminate",device,"studio.maded.ProgresPro"],timeout=35)
           time.sleep(2)
-          subprocess.run(sim+["io",device,"screenshot","preview/springboard.png"],timeout=15,check=True)
+          subprocess.run(sim+["io",device,"screenshot","preview/springboard.png"],timeout=35,check=True)
           with subprocess.Popen(sim+["io",device,"recordVideo","--codec=h264","preview/launch.mp4"],start_new_session=True) as recorder:
               try:
                   time.sleep(2)
-                  subprocess.run(sim+["launch",device,"studio.maded.ProgresPro","--rehearsal","-seen","NO","-arabic","NO"],timeout=25,check=True)
-                  time.sleep(15)
+                  subprocess.run(sim+["launch",device,"studio.maded.ProgresPro","--rehearsal","-seen","NO","-arabic","NO"],timeout=45,check=True)
+                  time.sleep(29)
               finally:
                   for sig in (signal.SIGINT,signal.SIGTERM,signal.SIGKILL):
                       if recorder.poll() is not None: break
                       os.killpg(recorder.pid,sig)
-                      try: recorder.wait(timeout=8)
+                      try: recorder.wait(timeout=12)
                       except subprocess.TimeoutExpired: pass
           PY
           test -s preview/launch.mp4
