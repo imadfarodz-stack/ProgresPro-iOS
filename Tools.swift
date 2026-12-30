@@ -5,16 +5,16 @@ import LocalAuthentication
 func label(_ key:String) -> String {
     switch key {
     case "profile": return tr("Profile","الملف الشخصي")
-    case "archive": return tr("Transcripts","كشوف النقاط")
+    case "archive": return tr("Academic transcripts","كشوف النقاط")
     case "groups": return tr("My group","فوجي")
     case "dates": return tr("Exam timetable","جدول الامتحانات")
     case "calculator": return tr("Grade calculator","حاسبة المعدل")
     case "rewind": return tr("Semester rewind","حصيلة السداسي")
     case "courses": return tr("Courses","المواد")
     case "other": return tr("Student services","الخدمات الجامعية")
-    case "skins": return tr("Cap skins","ألوان القبعة")
+    case "skins": return tr("Cap styles","أنماط القبعة")
     case "settings": return tr("Settings","الإعدادات")
-    case "about": return tr("About","حول التطبيق")
+    case "about": return tr("About Progres Pro","حول التطبيق")
     case "alerts": return tr("Notifications","الإشعارات")
     case "quick": return tr("Quick access","وصول سريع")
     case "years": return tr("Enrollments","التسجيلات")
@@ -29,7 +29,7 @@ func label(_ key:String) -> String {
 func symbol(_ key:String) -> String {
     ["profile":"person.circle","archive":"folder","groups":"person.2","dates":"calendar","calculator":"function",
      "rewind":"chart.bar","courses":"book","other":"square.grid.2x2","skins":"graduationcap","settings":"gear",
-     "about":"info.circle","absence":"exclamationmark.circle"][key] ?? "doc"
+     "alerts":"bell","quick":"house","about":"info.circle","absence":"exclamationmark.circle"][key] ?? "doc"
 }
 struct Rows:View {
     let rows:[Entry]
@@ -38,20 +38,21 @@ struct Rows:View {
         LazyVStack(spacing:0) {
             if rows.isEmpty { Text(tr("No records available","لا توجد بيانات")).foregroundStyle(.secondary).padding() }
             ForEach(rows) { row in
-                Button { action?(row) } label: {
+                Group {
                     HStack {
+                        if row.detail != "Semester average" { CourseIcon(name:row.title) }
                         VStack(alignment:.leading,spacing:4) {
-                            Text(row.title == "Transport" ? label("transport") : row.title).font(.headline)
+                            Text(row.title == "Transport" ? label("transport") : row.title).font(face(16,600))
                             Text(row.detail == "Semester average" ? tr("Semester average","معدل السداسي") : row.detail).font(.footnote).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(row.value.isEmpty ? "—" : row.value).font(.headline.monospacedDigit())
+                        Text(row.value.isEmpty ? "—" : row.value).font(face(17,600)).monospacedDigit()
                             .foregroundStyle(row.score.map { $0 < 10 } == true && action != nil ? Color.red : Color.primary)
                     }.padding(.vertical,14).contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(action == nil)
+                }.onTapGesture { action?(row) }
                 Divider()
             }
-        }.padding(.horizontal,15).background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:20))
+        }.padding(.horizontal,15).overlay(RoundedRectangle(cornerRadius:20).stroke(rule).allowsHitTesting(false))
     }
 }
 struct ServiceView:View {
@@ -83,17 +84,16 @@ struct ServiceView:View {
                         if let next = rows.first(where:{ ($0.date ?? .distantPast) > Date() }),let when = next.date {
                             VStack(alignment:.leading) {
                                 Text(tr("Next exam","الامتحان القادم"))
-                                Text(when,style:.timer).font(.largeTitle.bold().monospacedDigit())
+                                Text(when,style:.timer).font(face(38,600)).monospacedDigit()
+                                Text(when,format:.dateTime.weekday().day().month().year().hour().minute()).font(face(14))
                                 Text(next.title).bold()
                             }.frame(maxWidth:.infinity,alignment:.leading).padding().foregroundStyle(pine).background(mint,in:RoundedRectangle(cornerRadius:22))
                         }
                         Text(tr("Remind me before each exam","ذكّرني قبل كل امتحان"))
-                        Picker("",selection:Binding(get:{lead},set:{ m in Task { await store.setLead(m) } })) {
-                            Text(tr("Off","إيقاف")).tag(0)
-                            Text(tr("1 hour","ساعة")).tag(60)
-                            Text(tr("3 hours","٣ ساعات")).tag(180)
-                            Text(tr("1 day","يوم")).tag(1440)
-                        }.pickerStyle(.segmented)
+                        Segments(items:[tr("Off","إيقاف"),tr("1 hour","ساعة"),tr("3 hours","٣ ساعات"),tr("1 day","يوم")],
+                                 selection:Binding(get:{ [0,60,180,1440].firstIndex(of:lead) ?? 0 },
+                                                   set:{ n in Task { await store.setLead([0,60,180,1440][n]) } }))
+                        Text(tr("All exam dates","كل مواعيد الامتحانات")).font(face(14)).foregroundStyle(muted).frame(maxWidth:.infinity,alignment:.leading)
                     }
                     Rows(rows:rows)
                 }
@@ -109,10 +109,10 @@ struct SkinsView:View {
     var body:some View {
         ScrollView {
             Cap(entrance:true).frame(height:165)
-            Text(Skins.names[skin]).font(.headline)
-            LazyVGrid(columns:[GridItem(.adaptive(minimum:53))]) {
+            Text(Skins.names[min(max(0,skin),7)]).font(.headline)
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4)) {
                 ForEach(Skins.colors.indices,id:\.self) { i in
-                    Button { skin = i } label: {
+                    Button { withAnimation(.smooth(duration:0.25)) { skin = i } } label: {
                         Circle().fill(Color(uiColor:Skins.colors[i])).frame(width:45,height:45)
                             .overlay(Circle().stroke(Color.primary.opacity(i == skin ? 1 : 0.15),lineWidth:2))
                     }.accessibilityLabel(Skins.names[i])
@@ -193,7 +193,7 @@ struct Calculator:View {
             HStack {
                 Text(name)
                 Spacer()
-                Text(percent ? String(format:"%.0f%%",value.wrappedValue*100) : String(format:"%.2f",value.wrappedValue)).monospacedDigit()
+                Text(percent ? String(format:"%.0f%%",value.wrappedValue*100) : String(format:"%.2f",value.wrappedValue)).monospacedDigit().font(face(15,600)).padding(8).background(tileColor,in:RoundedRectangle(cornerRadius:12))
             }
             Slider(value:value,in:0...(percent ? 1.0 : 20.0),step:percent ? 0.01 : 0.25)
         }
@@ -234,20 +234,15 @@ struct Rewind:View {
                 Picker("",selection:Binding(get:{key},set:{term = $0})) {
                     ForEach(terms) { Text($0.title).tag($0.title) }
                 }
-                Picker("",selection:$tab) {
-                    Text(tr("Summary","ملخص")).tag(0)
-                    Text(label("courses")).tag(1)
-                    Text(tr("Progress","التقدم")).tag(2)
-                }.pickerStyle(.segmented)
+                Segments(items:[tr("Summary","ملخص"),label("courses"),tr("Progress","التقدم")],selection:$tab)
                 if tab == 0 {
                     let score = terms.first { $0.title == key }?.score
                     VStack(spacing:14) {
                         Text(tr("Semester average","معدل السداسي"))
-                        Gauge(value:score ?? 0,in:0...20) { Text("/20") } currentValueLabel: {
-                            Text(score.map { String(format:"%.2f",$0) } ?? "—").minimumScaleFactor(0.6)
-                        }.gaugeStyle(.accessoryCircular).scaleEffect(2).padding(35).tint(pine)
+                        SemesterGauge(score:score)
                         Text("\(rows.filter { ($0.score ?? 0) >= 10 }.count) / \(rows.count) "+tr("at least 10","بعلامة ١٠ أو أكثر"))
                     }.frame(maxWidth:.infinity).padding().foregroundStyle(pine).background(mint,in:RoundedRectangle(cornerRadius:24))
+                    Text(tr("Highest mark","أعلى علامة")).font(face(14)).foregroundStyle(muted).frame(maxWidth:.infinity,alignment:.leading)
                     Rows(rows:Array(rows.prefix(1)))
                 } else if tab == 1 { Rows(rows:rows) }
                 else {
@@ -257,5 +252,22 @@ struct Rewind:View {
                 }
             }
         }.padding()
+    }
+}
+
+private struct SemesterGauge:View {
+    let score:Double?
+    @State private var ready = false
+    @Environment(\.accessibilityReduceMotion) var reduce
+    var body:some View {
+        let value = min(1,max(0,(score ?? 0)/20))
+        ZStack {
+            Circle().trim(from:0,to:0.69).stroke(deep.opacity(0.18),style:StrokeStyle(lineWidth:9,lineCap:.round))
+                .rotationEffect(.degrees(146))
+            Circle().trim(from:0,to:ready ? CGFloat(value*0.69) : 0)
+                .stroke(deep,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(146))
+            Text(score.map { String(format:"%.2f",$0) } ?? "—").font(face(36,600)).monospacedDigit()
+        }.frame(width:174,height:174).padding(.bottom,-30)
+        .onAppear { withAnimation(reduce ? nil : .easeOut(duration:0.65)) { ready = true } }
     }
 }

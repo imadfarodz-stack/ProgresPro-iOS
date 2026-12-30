@@ -15,7 +15,7 @@ jobs:
   simulator:
     if: github.event.repository.private == false
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,10 +34,16 @@ jobs:
           app="$RUNNER_TEMP/products/Debug-iphonesimulator/ProgresPro.app"
           test -x "$app/ProgresPro"
           test -x "$app/PlugIns/MarksWidget.appex/MarksWidget"
+          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist" | grep -x AppIcon
+          test -s "$app/Assets.car"
+          test -s "$app/id_base.png"
+          test -s "$app/university.png"
+          icon=$(find "$app" -maxdepth 1 -name 'AppIcon*.png' | head -1)
+          if [[ -n "$icon" ]]; then cp "$icon" preview/app-icon.png; fi
           ditto -c -k --keepParent "$app" preview/ProgresPro-Simulator.zip
           echo "APP_PATH=$app" >> "$GITHUB_ENV"
       - name: Boot an available iPhone and install the build
-        timeout-minutes: 6
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | python3 -c '
@@ -52,7 +58,7 @@ jobs:
           xcrun simctl install "$device" "$APP_PATH"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
       - name: Capture 14 simulator screens with synthetic data
-        timeout-minutes: 7
+        timeout-minutes: 14
         run: |
           set -euo pipefail
           device="$DEVICE"
@@ -78,11 +84,13 @@ jobs:
           device = os.environ["DEVICE"]
           sim = ["xcrun","simctl"]
           subprocess.run(sim+["terminate",device,"studio.maded.ProgresPro"],timeout=15)
+          time.sleep(2)
+          subprocess.run(sim+["io",device,"screenshot","preview/springboard.png"],timeout=15,check=True)
           with subprocess.Popen(sim+["io",device,"recordVideo","--codec=h264","preview/launch.mp4"],start_new_session=True) as recorder:
               try:
                   time.sleep(2)
-                  subprocess.run(sim+["launch",device,"studio.maded.ProgresPro","-seen","NO","-arabic","NO"],timeout=25,check=True)
-                  time.sleep(8)
+                  subprocess.run(sim+["launch",device,"studio.maded.ProgresPro","--rehearsal","-seen","NO","-arabic","NO"],timeout=25,check=True)
+                  time.sleep(15)
               finally:
                   for sig in (signal.SIGINT,signal.SIGTERM,signal.SIGKILL):
                       if recorder.poll() is not None: break

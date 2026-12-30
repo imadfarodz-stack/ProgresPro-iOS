@@ -31,6 +31,14 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>chakra_bold.ttf</string>
+		<string>i400.ttf</string>
+		<string>i500.ttf</string>
+		<string>i600.ttf</string>
+		<string>i700.ttf</string>
+		<string>a400.ttf</string>
+		<string>a500.ttf</string>
+		<string>a600.ttf</string>
+		<string>a700.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

@@ -2,9 +2,9 @@ import SwiftUI
 import LocalAuthentication
 import BackgroundTasks
 
-let emerald = Color(red:0,green:0.48,blue:0.34)
-let pine = Color(red:0.05,green:0.19,blue:0.15)
-let mint = Color(red:0.65,green:0.90,blue:0.8)
+let emerald = Color.pair(0x09694f,0xa4e9cc)
+let pine = Color(hex:0x11261f)
+let mint = Color.pair(0xa5e3c8,0x95d7bb)
 func tr(_ en:String,_ ar:String) -> String { UserDefaults.standard.bool(forKey:"arabic") ? ar : en }
 var previewPage:String { ProcessInfo.processInfo.environment["SCREEN"] ?? "" }
 
@@ -17,9 +17,11 @@ var previewPage:String { ProcessInfo.processInfo.environment["SCREEN"] ?? "" }
 
 extension Semester {
     static var sample:Semester {
-        var d = Semester(name:"Imad",school:"University of Médéa",program:"Electrical engineering",year:"2026/2027",number:"DEMO")
+        var d = Semester(name:"Imad Benali",school:"University of Médéa",program:"Electrical engineering",year:"2026/2027",number:"DEMO")
         let term = "Semester 3"
-        d.nameAr = "عماد"
+        d.nameAr = "عماد بن علي"
+        d.first = "Imad"; d.last = "Benali"
+        d.firstAr = "عماد"; d.lastAr = "بن علي"
         d.schoolAr = "جامعة المدية"
         d.programAr = "الهندسة الكهربائية"
         d.exams = [Entry("Physics",term,"17.50"),Entry("Algebra",term,"15.00"),Entry("Analysis",term,"")]

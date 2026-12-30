@@ -19,6 +19,7 @@ struct Semester: Codable {
     var enrollment = ""
     var services: [String:[Entry]]? = [:]
     var portrait: Data?
+    var first: String?, last: String?, firstAr: String?, lastAr: String?
     var nameAr: String?
     var programAr: String?
     var schoolAr: String?
@@ -108,13 +109,17 @@ enum Portal {
         guard let c = cards.first else { throw Problem.unavailable }
         let session = Session(offer:c.pick("ouvertureOffreFormationId"),level:c.pick("niveauId"),yearID:c.pick("anneeAcademiqueId"),token:key,uuid:uuid,enrollment:c.pick("id"),years:cards.map { Session.Year(id:$0.pick("id"),label:$0.pick("anneeAcademiqueCode")) })
         let person = c.merging(auth) { a,_ in a }
-        let name = [person.pick("individuPrenomLatin","prenomLatin","prenom","firstName","individuPrenomArabe"),person.pick("individuNomLatin","nomLatin","nom","lastName","individuNomArabe")].filter{ !$0.isEmpty }.joined(separator:" ")
+        let parts = [person.pick("individuPrenomLatin","prenomLatin","prenom","firstName","individuPrenomArabe"),person.pick("individuNomLatin","nomLatin","nom","lastName","individuNomArabe")]
+        let name = parts.filter{ !$0.isEmpty }.joined(separator:" ")
         var profile = Semester(name:name.isEmpty ? "Student" : name,school:c.pick("llEtablissementLatin","llEtablissementArabe"),program:c.pick("ofLlFiliere","ofLlFiliereArabe"),year:c.pick("anneeAcademiqueCode"),number:c.pick("studentNumber","numeroMatricule","matriculeEtudiant","matricule","Matricule","numeroInscription"))
         let reference = profile.number.uppercased().filter { !$0.isWhitespace && $0 != "-" }
         if reference.range(of:"^UN[0-9]{4}(19|20)[0-9]{14}$",options:.regularExpression) != nil {
             profile.number = String(reference.suffix(12))
         }
-        profile.nameAr = [person.pick("individuPrenomArabe","prenomArabe"),person.pick("individuNomArabe","nomArabe")].joined(separator:" ").trimmingCharacters(in:.whitespaces)
+        profile.first = parts[0]; profile.last = parts[1]
+        let arabicParts = [person.pick("individuPrenomArabe","prenomArabe"),person.pick("individuNomArabe","nomArabe")]
+        profile.firstAr = arabicParts[0]; profile.lastAr = arabicParts[1]
+        profile.nameAr = arabicParts.joined(separator:" ").trimmingCharacters(in:.whitespaces)
         profile.schoolAr = c.pick("llEtablissementArabe")
         profile.programAr = c.pick("ofLlFiliereArabe")
         profile.services?["years"] = cards.map { Entry($0.pick("anneeAcademiqueCode"), $0.pick("ofLlFiliere","ofLlFiliereArabe"), $0.pick("niveauLibelleCourtLt")) }
