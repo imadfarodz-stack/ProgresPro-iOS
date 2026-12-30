@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      apple_silicon:
+        type: boolean
+        description: Use an Apple Silicon simulator instead of Intel
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -14,7 +20,7 @@ concurrency:
 jobs:
   simulator:
     if: github.event.repository.private == false
-    runs-on: macos-latest
+    runs-on: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@v5
