@@ -9,7 +9,8 @@ struct StudentCard:View {
     @Environment(\.scenePhase) var phase
     @Environment(\.accessibilityReduceMotion) var reduce
     @StateObject private var motion = Tilt()
-    @State private var x = 0.0,y = 0.0
+    @State private var x = 0.0
+    @State private var y = 0.0
     @State private var code:UIImage?
     @State private var expanded = false
     @State private var original:CGFloat?

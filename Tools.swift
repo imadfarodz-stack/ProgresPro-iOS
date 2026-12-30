@@ -178,7 +178,10 @@ struct Calculator:View {
     let d:Semester
     let initial:String?
     @State private var course = ""
-    @State private var exam = 10.0, cc = 10.0, weight = 0.6, goal = 10.0
+    @State private var exam = 10.0
+    @State private var cc = 10.0
+    @State private var weight = 0.6
+    @State private var goal = 10.0
     var names:[String] { Array(Set(d.listed(false).map(\.title))).sorted() }
     func load(_ name:String) {
         exam = d.exams.first { $0.title == name }?.score ?? 10

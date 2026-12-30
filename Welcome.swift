@@ -27,7 +27,8 @@ struct Root: View {
     @AppStorage("seen") private var seen = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var intro = true, success = false
+    @State private var intro = true
+    @State private var success = false
     @State private var draw:CGFloat = 0
     @State private var fill = false
     @State private var logged = false
@@ -91,8 +92,11 @@ private struct Welcome:View {
     @AppStorage("seen") private var seen = false
     @AppStorage("arabic") private var ar = false
     @State private var slide = 0
-    @State private var number = "", password = ""
-    @State private var visible = false, another = false, remove = false
+    @State private var number = ""
+    @State private var password = ""
+    @State private var visible = false
+    @State private var another = false
+    @State private var remove = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var pages:[(String,String,String)] { [
         ("bell.badge",tr("Mark alerts","إشعارات العلامات"),tr("Get notified when marks change.","تابع نشر العلامات وتعديلها.")),
