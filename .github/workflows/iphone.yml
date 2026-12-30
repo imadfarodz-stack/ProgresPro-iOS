@@ -1,0 +1,82 @@
+name: iPhone preview
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-preview
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    if: github.event.repository.private == false
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compile for iOS Simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          plutil -lint App-Info.plist Widget-Info.plist Shared.entitlements
+          xcrun swiftc -frontend -parse *.swift
+          mkdir -p preview
+          xcodebuild -project ProgresPro.xcodeproj -target ProgresPro \
+            -configuration Debug -sdk iphonesimulator \
+            SYMROOT="$RUNNER_TEMP/products" OBJROOT="$RUNNER_TEMP/objects" \
+            ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" CODE_SIGN_IDENTITY="-" build | tee "$RUNNER_TEMP/compile.log"
+          app="$RUNNER_TEMP/products/Debug-iphonesimulator/ProgresPro.app"
+          test -x "$app/ProgresPro"
+          test -x "$app/PlugIns/MarksWidget.appex/MarksWidget"
+          ditto -c -k --keepParent "$app" preview/ProgresPro-Simulator.zip
+          echo "APP_PATH=$app" >> "$GITHUB_ENV"
+      - name: Run iPhone previews with synthetic data
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices=json.load(sys.stdin)["devices"]
+          choices=[(tuple(map(int,k.split("iOS-")[-1].split("-"))),d["name"],d["udid"])
+                   for k,group in devices.items() if ".iOS-" in k
+                   for d in group if d["name"].startswith("iPhone")]
+          print(max(choices)[2])')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$APP_PATH"
+          export SIMCTL_CHILD_SCREEN=tour
+          xcrun simctl io "$device" recordVideo --codec=h264 preview/launch.mp4 &
+          recorder=$!
+          sleep 2
+          xcrun simctl launch "$device" studio.maded.ProgresPro
+          sleep 6
+          kill -INT "$recorder" || true
+          wait "$recorder" || true
+          for screen in tour sign-in home marks assessment card schedule more rewind calculator skins dates archive arabic; do
+            export SIMCTL_CHILD_SCREEN="$screen"
+            if [[ "$screen" != tour ]]; then
+              args=(--preview-dashboard)
+              if [[ "$screen" == sign-in ]]; then args=(--sign-in); fi
+              xcrun simctl launch --terminate-running-process "$device" studio.maded.ProgresPro "${args[@]}"
+              sleep 4
+            fi
+            xcrun simctl io "$device" screenshot "preview/$screen.png"
+            test -s "preview/$screen.png"
+            xcrun simctl spawn "$device" launchctl list | grep -F 'studio.maded.ProgresPro'
+          done
+      - name: Report compile errors
+        if: failure()
+        run: |
+          mkdir -p preview
+          grep -E 'error:|warning:' "$RUNNER_TEMP/compile.log" > preview/diagnostics.txt || true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Progres-iPhone-preview
+          path: preview/
+          if-no-files-found: warn
+          retention-days: 1
