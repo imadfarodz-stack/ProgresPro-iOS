@@ -40,6 +40,7 @@ struct Dashboard:View {
     @State private var transition:AnyTransition = .opacity
     @State private var weekday = -1
     @AppStorage("skin") var skin = 0
+    @Environment(\.openURL) private var openURL
     @State var confirm = false
     @State var sheet:Destination?
     var name:String { ar && d.nameAr?.isEmpty == false ? d.nameAr ?? d.name : d.name }
@@ -83,12 +84,22 @@ struct Dashboard:View {
                 Group {
                     switch place.id {
                     case "profile":
-                        List {
-                            HStack { portrait; Text(name).font(face(20,600)) }
-                            Text(d.school)
-                            Text(program)
-                            Text(d.year)
-                            signOut
+                        ScrollView {
+                            VStack(spacing:18) {
+                                portrait.scaleEffect(1.4).padding(.top,14)
+                                Text(name).font(face(22,600))
+                                VStack(spacing:12) {
+                                    LabeledContent(tr("University","الجامعة"),value:ar ? (d.schoolAr ?? d.school) : d.school)
+                                    Divider()
+                                    LabeledContent(tr("Program","الشعبة"),value:program)
+                                    Divider()
+                                    LabeledContent(tr("Academic year","السنة الجامعية"),value:d.year)
+                                }.padding(17).overlay(RoundedRectangle(cornerRadius:22).stroke(rule))
+                                Button { sheet = nil; go(.card) } label: {
+                                    Label(label("card"),systemImage:Page.card.icon).frame(maxWidth:.infinity,minHeight:52).background(soft,in:Capsule())
+                                }
+                                signOut
+                            }.padding(.horizontal,20)
                         }
                     case "detail":
                         if let row = selected {
@@ -100,12 +111,33 @@ struct Dashboard:View {
                         }
                     case "calculator": Calculator(d:d,initial:selected?.title)
                     case "rewind": Rewind(d:d)
-                    case "skins": SkinsView()
-                    case "settings","alerts","quick","about": Preferences(key:place.id)
-                    case "other":
+                    case "compare": Rewind(d:d,tab:2)
+                    case "language","appearance":
+                        VStack(spacing:8) {
+                            if place.id == "language" {
+                                choice("English",checked:!ar) { ar = false }
+                                choice("العربية",checked:ar) { ar = true }
+                            } else {
+                                choice(tr("Light","فاتح"),checked:!dark) { dark = false }
+                                choice(tr("Dark","داكن"),checked:dark) { dark = true }
+                            }
+                            Spacer()
+                        }.padding(.horizontal,20)
+                    case "widget":
+                        VStack(alignment:.leading,spacing:20) {
+                            VStack(alignment:.leading,spacing:5) {
+                                Text(tr("Released marks","العلامات المنشورة")).font(face(15,600))
+                                Text("\(d.count)").font(face(44,600))
+                            }.padding(20).frame(maxWidth:.infinity,alignment:.leading).foregroundStyle(deep).background(mint,in:RoundedRectangle(cornerRadius:24))
+                            Text(tr("Add the Progres Pro widget from the iPhone Home Screen to see your released marks count.","أضف أداة بروغرس برو من الشاشة الرئيسية لعرض عدد العلامات المنشورة."))
+                            Spacer()
+                        }.padding(22)
+                    case "skins": SkinsView { sheet = nil }
+                    case "alerts","quick","about": Preferences(key:place.id)
+                    case "other","campus":
                         List {
-                            ForEach(["years","absence","debts","leave","housing","transport"],id:\.self) { key in
-                                NavigationLink(label(key)) { ServiceView(d:store.data ?? d,key:key).navigationTitle(label(key)) }
+                            ForEach(place.id == "campus" ? ["housing","transport"] : ["years","groups","dates","courses","archive","absence","debts","leave","housing","transport"],id:\.self) { key in
+                                NavigationLink(label(key)) { ServiceView(d:store.data ?? d,key:key).navigationTitle(label(key)).toolbar(.visible,for:.navigationBar) }
                             }
                         }
                     default: ServiceView(d:store.data ?? d,key:place.id)
@@ -113,7 +145,7 @@ struct Dashboard:View {
                 }.toolbar(.hidden,for:.navigationBar)
                 }.frame(maxHeight:.infinity)
             }.environmentObject(store).background(paper).presentationBackground(paper)
-            .presentationDetents([.fraction(0.65),.large]).presentationDragIndicator(.visible)
+            .presentationDetents([.fraction(place.id == "skins" ? 0.83 : 0.65),.large]).presentationDragIndicator(.visible)
             .presentationCornerRadius(30)
         }
         .confirmationDialog(tr("Sign out and remove saved records?","تسجيل الخروج وحذف البيانات المحفوظة؟"),isPresented:$confirm,titleVisibility:.visible) {
@@ -122,7 +154,12 @@ struct Dashboard:View {
         .onChange(of:ar) { _,_ in if !store.preview { Snapshot.publish(d) } }
         .onAppear {
             if store.preview && previewPage == "assessment" { page = .marks; mode = 2 }
-            if store.preview && ["rewind","calculator","skins","dates","archive"].contains(previewPage) { open(previewPage) }
+            if store.preview && ["rewind","calculator","skins","dates","archive","profile"].contains(previewPage) {
+                if ["rewind","calculator","archive"].contains(previewPage) { page = .more }
+                if previewPage == "dates" { page = .schedule }
+                open(previewPage)
+            }
+            if store.preview && previewPage == "expanded" { page = .card }
         }
     }
     @State private var selected:Entry?
@@ -236,9 +273,9 @@ struct Dashboard:View {
         return VStack(spacing:0) {
             HStack(spacing:0) {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(tr("Released marks","العلامات المنشورة")).font(face(15,600))
-                    Text("\(d.count)").font(face(54,600)).contentTransition(.numericText()).animation(reduce ? nil : .smooth(duration:0.4),value:d.count)
-                    Text(program).font(face(12))
+                    Text(tr("Released marks","العلامات المنشورة")).font(face(15,600)).frame(height:23)
+                    Text("\(d.count)").font(.custom("ProgresInter-SemiBold",fixedSize:54)).frame(height:62).contentTransition(.numericText()).animation(reduce ? nil : .smooth(duration:0.4),value:d.count)
+                    Text(program).font(face(12)).frame(height:19)
                 }.lineLimit(1).minimumScaleFactor(0.68).padding(.leading,20)
                 Spacer(minLength:0)
                 GeometryReader { g in
@@ -251,7 +288,12 @@ struct Dashboard:View {
                     Path { p in p.move(to:CGPoint(x:0,y:1));p.addLine(to:CGPoint(x:g.size.width,y:1)) }
                         .stroke(deep.opacity(0.32),style:StrokeStyle(lineWidth:1,dash:[3,2]))
                 }
-                HStack { Circle().offset(x:ar ? 9 : -9); Spacer(); Circle().offset(x:ar ? -9 : 9) }.frame(height:17).foregroundStyle(paper)
+                GeometryReader { g in
+                    Path { p in
+                        p.addEllipse(in:CGRect(x:-8.5,y:-7.5,width:17,height:17))
+                        p.addEllipse(in:CGRect(x:g.size.width-8.5,y:-7.5,width:17,height:17))
+                    }.fill(paper)
+                }
             }.frame(height:2)
             VStack(spacing:10) {
                 HStack {
@@ -322,9 +364,6 @@ struct Dashboard:View {
                     open(entry.score == nil ? "calculator" : "detail")
                 }
             }.id(mode).transition(.opacity.combined(with:.offset(y:14)))
-            Button { open("calculator") } label: {
-                Label(label("calculator"),systemImage:"function").font(face(16,600)).padding(12)
-            }
         }
     }
     private func dayIndex(_ row:Entry) -> Int {
@@ -337,7 +376,7 @@ struct Dashboard:View {
         let active = weekday == -1 ? today : weekday
         let first = Calendar.current.date(byAdding:.day,value:-today,to:Date()) ?? Date()
         let days = ar ? ["أحد","إثن","ثلا","أرب","خمي","جمع","سبت"] : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
-        let rows = d.schedule.filter { dayIndex($0) == active || dayIndex($0) < 0 }
+        let rows = d.schedule.filter { dayIndex($0) == active || (dayIndex($0) < 0 && active == today) }.sorted { $0.value < $1.value }
         return VStack(spacing:18) {
             HStack {
                 heading(page.title)
@@ -346,7 +385,7 @@ struct Dashboard:View {
             HStack {
                 Text(first,format:.dateTime.month(.wide).year()).font(face(22,600))
                 Spacer()
-                Button(tr("Today","اليوم")) { weekday = today }.font(face(15,600))
+                if d.schedule.contains(where:{dayIndex($0) == today}) { Button(tr("Today","اليوم")) { weekday = today }.font(face(15,600)) }
             }
             HStack(spacing:4) {
                 ForEach(0..<7,id:\.self) { i in
@@ -361,6 +400,13 @@ struct Dashboard:View {
                     }.buttonStyle(.plain)
                 }
             }.animation(reduce ? nil : .smooth(duration:0.28),value:active)
+            if !rows.isEmpty {
+                HStack {
+                    Text(today == active ? tr("Today","اليوم") : days[active]).font(face(22,600))
+                    Spacer()
+                    Text("\(rows.count) "+tr(rows.count == 1 ? "class" : "classes","حصص")).font(face(14)).foregroundStyle(muted)
+                }
+            }
             ForEach(rows) { row in
                 HStack(spacing:13) {
                     Text(row.value).font(face(16,600))
@@ -372,25 +418,52 @@ struct Dashboard:View {
                     Spacer()
                 }.padding(17).overlay(RoundedRectangle(cornerRadius:21).stroke(rule))
             }
-            if rows.isEmpty { Button(label("dates")) { open("dates") }.padding() }
+            Text(tr("Exam dates","مواعيد الامتحانات")).font(face(22,600)).frame(maxWidth:.infinity,alignment:.leading)
+            if let next = d.rows("dates").first(where:{ ($0.date ?? .distantPast) > Date() }),let date = next.date {
+                ExamPreview(entry:next,date:date)
+            }
+            menu("",["dates","refresh"])
+
         }.onAppear { if store.preview && weekday == -1 { weekday = 0 } }
+    }
+    private func choice(_ name:String,checked:Bool,action:@escaping ()->Void) -> some View {
+        Button {
+            sheet = nil
+            action()
+        } label: {
+            HStack { Text(name); Spacer(); if checked { Image(systemName:"checkmark") } }
+                .padding(16).background(soft,in:RoundedRectangle(cornerRadius:16))
+        }.buttonStyle(.plain)
+    }
+    private func menuAction(_ key:String) {
+        switch key {
+        case "refresh": Task { await refresh() }
+        case "card": go(.card)
+        case "schedule": go(.schedule)
+        case "feedback": openURL(URL(string:"mailto:imadfarodz@gmail.com")!)
+        default: open(key)
+        }
     }
     private func menu(_ title:String,_ keys:[String]) -> some View {
         VStack(alignment:.leading,spacing:8) {
-            Text(title).foregroundStyle(muted).font(face(15))
+            if !title.isEmpty { Text(title).foregroundStyle(muted).font(face(15)) }
             VStack(spacing:0) {
                 ForEach(keys,id:\.self) { key in
                     if key != keys.first { Divider() }
-                    Button { open(key) } label: {
+                    if key == "lock" { LockSwitch() } else {
+                    Button { menuAction(key) } label: {
                         HStack(spacing:12) {
                             Image(systemName:symbol(key)).font(.system(size:17)).frame(width:33,height:33)
                                 .background(soft,in:RoundedRectangle(cornerRadius:10))
                             Text(label(key)).font(face(16,500))
                             Spacer()
+                            if key == "language" { Text(tr("English","العربية")).font(face(13)).foregroundStyle(muted) }
+                            if key == "appearance" { Text(dark ? tr("Dark","داكن") : tr("Light","فاتح")).font(face(13)).foregroundStyle(muted) }
                             if key == "skins" { Text(Skins.names[min(max(0,skin),7)]).font(face(13)).foregroundStyle(muted) }
                             Image(systemName:"chevron.forward").font(.caption).foregroundStyle(muted)
                         }.frame(minHeight:53).contentShape(Rectangle())
                     }.buttonStyle(.plain)
+                    }
                 }
             }.padding(.horizontal,14).overlay(RoundedRectangle(cornerRadius:22).stroke(rule))
         }.padding(.top,5)
@@ -399,9 +472,9 @@ struct Dashboard:View {
         Group {
             HStack { heading(page.title); theme }
             profile.padding(15).overlay(RoundedRectangle(cornerRadius:22).stroke(rule))
-            menu(tr("Preferences","التفضيلات"),["settings","alerts","quick","skins"])
-            menu(tr("University","الجامعة"),["other","groups","dates","courses","calculator","archive","rewind"])
-            menu(tr("Application","التطبيق"),["about"])
+            menu(tr("Preferences","التفضيلات"),["language","appearance","lock","alerts","quick","skins","widget"])
+            menu(tr("University","الجامعة"),["other","campus","card","schedule","calculator","archive","rewind","compare"])
+            menu(tr("Application","التطبيق"),["feedback","about"])
             signOut
         }
     }

@@ -57,20 +57,20 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$APP_PATH"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
-      - name: Capture 14 simulator screens with synthetic data
+      - name: Capture 16 simulator screens with synthetic data
         timeout-minutes: 14
         run: |
           set -euo pipefail
           device="$DEVICE"
           xcrun simctl launch "$device" studio.maded.ProgresPro
           sleep 7
-          for screen in tour sign-in home marks assessment card schedule more rewind calculator skins dates archive arabic; do
+          for screen in tour sign-in home marks assessment card expanded schedule more profile rewind calculator skins dates archive arabic; do
             export SIMCTL_CHILD_SCREEN="$screen"
             if [[ "$screen" != tour ]]; then
               args=(--preview-dashboard)
               if [[ "$screen" == sign-in ]]; then args=(--sign-in); fi
               xcrun simctl launch --terminate-running-process "$device" studio.maded.ProgresPro "${args[@]}"
-              sleep 4
+              sleep 5
             fi
             xcrun simctl io "$device" screenshot "preview/$screen.png"
             test -s "preview/$screen.png"

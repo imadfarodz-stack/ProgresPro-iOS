@@ -4,6 +4,16 @@ import LocalAuthentication
 
 func label(_ key:String) -> String {
     switch key {
+    case "language": return tr("Language","اللغة")
+    case "appearance": return tr("Appearance","المظهر")
+    case "lock": return tr("Device lock","قفل الجهاز")
+    case "widget": return tr("Marks widget","أداة العلامات")
+    case "campus": return tr("Campus services","الخدمات الجامعية")
+    case "card": return tr("Student card","بطاقة الطالب")
+    case "schedule": return tr("Weekly timetable","جدول التوقيت")
+    case "compare": return tr("Compare semesters","مقارنة السداسيات")
+    case "feedback": return tr("Feedback","أرسل ملاحظاتك")
+    case "refresh": return tr("Refresh timetable","تحديث الجدول")
     case "profile": return tr("Profile","الملف الشخصي")
     case "archive": return tr("Academic transcripts","كشوف النقاط")
     case "groups": return tr("My group","فوجي")
@@ -11,12 +21,12 @@ func label(_ key:String) -> String {
     case "calculator": return tr("Grade calculator","حاسبة المعدل")
     case "rewind": return tr("Semester rewind","حصيلة السداسي")
     case "courses": return tr("Courses","المواد")
-    case "other": return tr("Student services","الخدمات الجامعية")
+    case "other": return tr("Student services","خدمات الطالب")
     case "skins": return tr("Cap styles","أنماط القبعة")
     case "settings": return tr("Settings","الإعدادات")
     case "about": return tr("About Progres Pro","حول التطبيق")
-    case "alerts": return tr("Notifications","الإشعارات")
-    case "quick": return tr("Quick access","وصول سريع")
+    case "alerts": return tr("Phone notifications","إشعارات الهاتف")
+    case "quick": return tr("Home shortcuts","اختصارات الرئيسية")
     case "years": return tr("Enrollments","التسجيلات")
     case "absence": return tr("Absences","الغيابات")
     case "debts": return tr("Debts","الديون")
@@ -27,9 +37,11 @@ func label(_ key:String) -> String {
     }
 }
 func symbol(_ key:String) -> String {
-    ["profile":"person.circle","archive":"folder","groups":"person.2","dates":"calendar","calculator":"function",
+    ["language":"globe","appearance":"sun.max","lock":"faceid","widget":"square.grid.2x2",
+     "campus":"building.columns","card":"person.text.rectangle","schedule":"calendar",
+     "compare":"chart.bar","feedback":"pencil","profile":"person.circle","archive":"folder","groups":"person.2","dates":"calendar","calculator":"function",
      "rewind":"chart.bar","courses":"book","other":"square.grid.2x2","skins":"graduationcap","settings":"gear",
-     "alerts":"bell","quick":"house","about":"info.circle","absence":"exclamationmark.circle"][key] ?? "doc"
+     "refresh":"arrow.counterclockwise","alerts":"bell","quick":"house","about":"info.circle","absence":"exclamationmark.circle"][key] ?? "doc"
 }
 struct Rows:View {
     let rows:[Entry]
@@ -53,6 +65,27 @@ struct Rows:View {
                 Divider()
             }
         }.padding(.horizontal,15).overlay(RoundedRectangle(cornerRadius:20).stroke(rule).allowsHitTesting(false))
+    }
+}
+struct ExamPreview:View {
+    let entry:Entry
+    let date:Date
+    var body:some View {
+        TimelineView(.periodic(from:.now,by:60)) { clock in
+            let minutes = max(0,Int(date.timeIntervalSince(clock.date)/60))
+            let days = minutes/1440
+            let hours = minutes/60%24
+            VStack(alignment:.leading,spacing:6) {
+                Text(tr("Next exam","الامتحان القادم")).font(face(14,600))
+                if days > 0 {
+                    Text("\(days)"+tr("d ","يوم ")+"\(hours)"+tr("h","س")).font(face(39,600))
+                } else {
+                    Text(date,style:.timer).font(face(38,600)).monospacedDigit()
+                }
+                Text(entry.title).font(face(18,600))
+                Text(date,format:.dateTime.weekday().day().month().year().hour().minute()).font(face(14))
+            }.frame(maxWidth:.infinity,alignment:.leading).padding(18).foregroundStyle(deep).background(mint,in:RoundedRectangle(cornerRadius:22))
+        }
     }
 }
 struct ServiceView:View {
@@ -82,12 +115,7 @@ struct ServiceView:View {
                     let rows = (store.data ?? d).rows(key)
                     if key == "dates" {
                         if let next = rows.first(where:{ ($0.date ?? .distantPast) > Date() }),let when = next.date {
-                            VStack(alignment:.leading) {
-                                Text(tr("Next exam","الامتحان القادم"))
-                                Text(when,style:.timer).font(face(38,600)).monospacedDigit()
-                                Text(when,format:.dateTime.weekday().day().month().year().hour().minute()).font(face(14))
-                                Text(next.title).bold()
-                            }.frame(maxWidth:.infinity,alignment:.leading).padding().foregroundStyle(pine).background(mint,in:RoundedRectangle(cornerRadius:22))
+                            ExamPreview(entry:next,date:when)
                         }
                         Text(tr("Remind me before each exam","ذكّرني قبل كل امتحان"))
                         Segments(items:[tr("Off","إيقاف"),tr("1 hour","ساعة"),tr("3 hours","٣ ساعات"),tr("1 day","يوم")],
@@ -105,46 +133,58 @@ struct ServiceView:View {
     }
 }
 struct SkinsView:View {
-    @AppStorage("skin") var skin = 0
+    @AppStorage("skin") private var skin = 0
+    let done:()->Void
     var body:some View {
         ScrollView {
-            Cap(entrance:true).frame(height:165)
-            Text(Skins.names[min(max(0,skin),7)]).font(.headline)
-            LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:4)) {
-                ForEach(Skins.colors.indices,id:\.self) { i in
-                    Button { withAnimation(.smooth(duration:0.25)) { skin = i } } label: {
-                        Circle().fill(Color(uiColor:Skins.colors[i])).frame(width:45,height:45)
-                            .overlay(Circle().stroke(Color.primary.opacity(i == skin ? 1 : 0.15),lineWidth:2))
-                    }.accessibilityLabel(Skins.names[i])
+            LazyVGrid(columns:[GridItem(.flexible(),spacing:10),GridItem(.flexible())],spacing:10) {
+                ForEach(Skins.fabric.indices,id:\.self) { i in
+                    Button {
+                        skin = i
+                        done()
+                    } label: {
+                        VStack(spacing:3) {
+                            CapArt(pose:HatPose(),style:i).frame(height:94)
+                            HStack(spacing:5) {
+                                if i == skin { Image(systemName:"checkmark").foregroundStyle(emerald) }
+                                Text(Skins.names[i]).font(face(15,600))
+                            }
+                        }.padding(.top,4).padding(.bottom,12).frame(maxWidth:.infinity)
+                            .background(i == skin ? Color.pair(0xe4f1eb,0x20362e) : soft,in:RoundedRectangle(cornerRadius:21))
+                            .overlay(RoundedRectangle(cornerRadius:21).stroke(i == skin ? emerald : Color.clear))
+                    }.buttonStyle(.plain).accessibilityAddTraits(i == skin ? .isSelected : [])
                 }
-            }.padding()
+            }.padding(.horizontal,20).padding(.vertical,8)
         }
+    }
+}
+struct LockSwitch:View {
+    @AppStorage("lock") private var lock = true
+    @State private var denied = false
+    var body:some View {
+        Toggle(isOn:Binding(get:{lock},set:{ newValue in
+            Task {
+                if newValue { lock = true }
+                else if (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication,localizedReason:tr("Disable app lock","إيقاف قفل التطبيق"))) == true { lock = false }
+                else { denied = true }
+            }
+        })) {
+            HStack(spacing:12) {
+                Image(systemName:"faceid").frame(width:33,height:33).background(soft,in:RoundedRectangle(cornerRadius:10))
+                Text(label("lock")).font(face(16))
+            }
+        }.tint(.green).frame(minHeight:53)
+        .alert(tr("Authentication cancelled.","تم إلغاء التحقق."),isPresented:$denied) { Button(tr("OK","حسنًا"),role:.cancel) {} }
     }
 }
 struct Preferences:View {
     let key:String
     @EnvironmentObject var store:Store
-    @AppStorage("arabic") var arabic = false
-    @AppStorage("dark") var dark = false
     @AppStorage("quick") var quick = "archive,groups,absence,calculator"
     @AppStorage("interval") var interval = 60
-    @AppStorage("lock") var lock = true
-    @State private var denied = false
     var body:some View {
         Form {
-            if key == "settings" {
-                Toggle("العربية",isOn:$arabic)
-                Toggle(tr("Dark mode","الوضع الداكن"),isOn:$dark)
-                Toggle(tr("Require device unlock","قفل الجهاز"),isOn:Binding(get:{lock},set:{ newValue in
-                    Task {
-                        if newValue { lock = true }
-                        else if (try? await LAContext().evaluatePolicy(.deviceOwnerAuthentication,localizedReason:tr("Disable app lock","إيقاف قفل التطبيق"))) == true { lock = false }
-                        else { denied = true }
-                    }
-                }))
-                if denied { Text(tr("Authentication cancelled.","تم إلغاء التحقق.")) }
-            }
-            if key == "settings" || key == "alerts" {
+            if key == "alerts" {
                 Section {
                     Toggle(tr("Mark alerts","إشعارات العلامات"),isOn:Binding(get:{store.alerts},set:{ on in Task { await store.toggleAlerts(on) } }))
                     if store.alerts {
@@ -169,6 +209,7 @@ struct Preferences:View {
                 Link(tr("Developed by @imad.aep","تطوير @imad.aep"),destination:URL(string:"https://www.instagram.com/imad.aep/")!)
                 Link(tr("Send feedback","إرسال ملاحظات"),destination:URL(string:"mailto:imadfarodz@gmail.com")!)
                 Text(tr("Independent client. Sign-in goes to the university. Saved records stay on this device. Signing out removes the local copy.","تطبيق مستقل. تسجيل الدخول عبر الجامعة. تبقى السجلات على جهازك وتُحذف عند تسجيل الخروج."))
+                Text(tr("The card is a personal copy. Use your university card for identification.","البطاقة نسخة شخصية. استخدم بطاقة الجامعة لإثبات الهوية."))
                 Button(tr("Remove saved records and sign out","حذف البيانات وتسجيل الخروج"),role:.destructive) { store.logout() }
             }
         }.tint(.green)
@@ -178,11 +219,19 @@ struct Calculator:View {
     let d:Semester
     let initial:String?
     @State private var course = ""
+    @State private var targetMode = 0
     @State private var exam = 10.0
     @State private var cc = 10.0
     @State private var weight = 0.6
     @State private var goal = 10.0
     var names:[String] { Array(Set(d.listed(false).map(\.title))).sorted() }
+    private var result:String {
+        if targetMode == 1 { return String(format:"%.2f / 20",exam*weight+cc*(1-weight)) }
+        if weight == 0 { return cc >= goal ? tr("Target reached","تم بلوغ الهدف") : tr("Target out of reach","الهدف غير ممكن") }
+        let needed = max(0,(goal-cc*(1-weight))/weight)
+        if needed > 20.0000001 { return tr("Target out of reach","الهدف غير ممكن") }
+        return String(format:"%.2f / 20",ceil(needed*100-0.0000001)/100)
+    }
     func load(_ name:String) {
         exam = d.exams.first { $0.title == name }?.score ?? 10
         cc = d.assessments.first { $0.title == name }?.score ?? 10
@@ -201,21 +250,25 @@ struct Calculator:View {
     var body:some View {
         ScrollView {
             VStack(spacing:14) {
+                Segments(items:[tr("Exam target","الهدف"),tr("Final average","المعدل")],selection:$targetMode)
+                VStack(alignment:.leading,spacing:7) {
+                    Text(targetMode == 0 ? tr("Minimum exam mark","أدنى علامة امتحان") : tr("Final average","المعدل النهائي"))
+                        .font(face(15,600)).foregroundStyle(Color(hex:0x09694f))
+                    Text(result).font(face(36,600)).monospacedDigit().minimumScaleFactor(0.55).lineLimit(1)
+                    if targetMode == 0 {
+                        Text(tr("For a final average of ","للحصول على معدل ")+String(format:"%.2f / 20",goal)).font(face(14))
+                    }
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(17).foregroundStyle(pine)
+                    .background(Color(hex:0xe4f1eb),in:RoundedRectangle(cornerRadius:22))
+                if targetMode == 0 { slider(tr("Target average","المعدل المطلوب"),$goal) }
+                else { slider(tr("Exam mark","علامة الامتحان"),$exam) }
+                slider(tr("Assessment mark","علامة التقييم"),$cc)
+                slider(tr("Exam weight","نسبة الامتحان"),$weight,true)
+                Text(tr("Use your course’s actual weights. The rest of the grade is the assessment.","استخدم النسبة المعتمدة للمادة. النسبة المتبقية للتقييم المستمر.")).font(face(13,400)).foregroundStyle(muted)
                 Picker(tr("Course","المادة"),selection:$course) {
                     Text(tr("Custom","مخصص")).tag("")
                     ForEach(names,id:\.self) { Text($0).tag($0) }
                 }.onChange(of:course) { _,v in load(v) }
-                Text(String(format:"%.2f / 20",exam*weight+cc*(1-weight))).font(.largeTitle.bold()).monospacedDigit()
-                    .frame(maxWidth:.infinity).padding().foregroundStyle(pine).background(mint,in:RoundedRectangle(cornerRadius:22))
-                slider(tr("Exam","الامتحان"),$exam)
-                slider(tr("Assessment","التقييم المستمر"),$cc)
-                slider(tr("Exam weight","وزن الامتحان"),$weight,true)
-                slider(tr("Target","الهدف"),$goal)
-                if weight > 0 {
-                    let needed = max(0,(goal-cc*(1-weight))/weight)
-                    Text(needed > 20 ? tr("Target out of reach","الهدف غير ممكن") : tr("Exam needed","المطلوب في الامتحان") + String(format:" %.2f",ceil(needed*100)/100)).bold()
-                }
-                Text(tr("Estimate only. Check weights and adjust sample values.","تقدير فقط. تأكد من الأوزان والقيم.")).font(.footnote)
             }.padding()
         }.onAppear { course = initial ?? names.first ?? "" }
     }
@@ -223,7 +276,7 @@ struct Calculator:View {
 struct Rewind:View {
     let d:Semester
     @State private var term = ""
-    @State private var tab = 0
+    @State var tab = 0
     var terms:[Entry] { d.archive.filter { $0.detail == "Semester average" } }
     var body:some View {
         ScrollView {

@@ -251,7 +251,7 @@ private struct Welcome:View {
                     Task { await store.login(n,p) }
                 } label: {
                     ZStack {
-                        if leaving { Text(tr("Signed in","تم الدخول")) }
+                        if leaving || store.data != nil { Text(tr("Signed in","تم الدخول")) }
                         else if store.busy { LoadingDots() }
                         else { Text(tr("Sign in","الدخول")) }
                     }.font(face(17,600)).frame(maxWidth:.infinity,minHeight:56)
@@ -261,27 +261,26 @@ private struct Welcome:View {
             if !store.message.isEmpty && !leaving { Text(store.message).font(face(14)) }
         }.textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
         .foregroundStyle(.white).tint(.white).padding(.horizontal,22).padding(.vertical,30)
-        .background(Color.pair(0x08614b,0x103f31).ignoresSafeArea(edges:.bottom))
-        .background(alignment:.bottom) { Color.pair(0x08614b,0x103f31).frame(height:1).ignoresSafeArea(edges:.bottom) }
+        .background(Color.pair(0x08614b,0x103f31))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius:30,topTrailingRadius:30))
         .offset(y:leaving ? 380 : 0).animation(reduce ? nil : .easeInOut(duration:0.505),value:leaving)
         .transition(.move(edge:.bottom))
     }
     private func picture(_ height:CGFloat) -> some View {
-        let h = showTour ? min(228,height*0.55) : min(height,350)
+        let h = showTour ? min(278,height*0.64) : min(height,350)
         return VStack(spacing:0) {
             ZStack(alignment:.bottom) {
                 Ellipse().fill(pine.opacity(0.13)).frame(width:160,height:17).blur(radius:9)
                     .opacity(leaving ? 0 : 1).padding(.bottom,h*0.08)
-                Cap(entrance:true,tour:showTour).frame(height:h).capFrame("start").opacity(leaving ? 0 : 1)
+                Cap(entrance:true,tour:showTour,page:slide).frame(height:h).capFrame("start").opacity(leaving ? 0 : 1)
             }
             if showTour {
                 TabView(selection:$slide) {
                     ForEach(0..<4,id:\.self) { i in
                         TourArt(index:i).padding(.horizontal,25).tag(i)
                     }
-                }.tabViewStyle(.page(indexDisplayMode:.never)).frame(height:min(165,height*0.43))
-                .offset(y:-h*0.08).transition(.scale(scale:0.78).combined(with:.opacity))
+                }.tabViewStyle(.page(indexDisplayMode:.never)).frame(height:min(164,height*0.42))
+                .offset(y:-h*0.16).transition(.scale(scale:0.78).combined(with:.opacity))
             }
         }.frame(maxWidth:.infinity).padding(.horizontal,showTour ? 0 : 20)
     }
@@ -302,9 +301,11 @@ private struct Welcome:View {
                 }.frame(height:max(showTour ? 576 : 460,geo.size.height))
                 .disabled(store.busy).animation(reduce ? nil : .smooth(duration:0.3),value:another)
             }.scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
-            
+
         }.background(alignment:.bottom) {
-            if !showTour && !leaving { Color.pair(0x08614b,0x103f31).frame(height:1).ignoresSafeArea(edges:.bottom) }
+            if !showTour && !leaving {
+                Color.pair(0x08614b,0x103f31).frame(height:90).offset(y:74).allowsHitTesting(false)
+            }
         }.onAppear { withAnimation(reduce ? nil : .easeOut(duration:0.42)) { arrived = true } }
         .confirmationDialog(tr("Remove saved account?","حذف الحساب؟"),isPresented:$remove) {
             Button(tr("Remove","حذف"),role:.destructive) { store.logout() }
@@ -450,6 +451,6 @@ private struct SweepButton:ButtonStyle {
             }
         }.scaleEffect(configuration.isPressed && !reduce ? 0.96 : 1)
         .animation(.smooth(duration:0.17),value:configuration.isPressed)
-        .onAppear { withAnimation(.easeInOut(duration:0.78).delay(0.45)) { passed = true } }
+        .onAppear { if !reduce { withAnimation(.easeInOut(duration:0.78).delay(0.45)) { passed = true } } }
     }
 }

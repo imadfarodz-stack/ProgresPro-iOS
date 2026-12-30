@@ -196,11 +196,12 @@ struct HatPose {
 
 struct CapArt:View {
     let pose:HatPose
+    var style:Int? = nil
     @AppStorage("skin") private var skin = 0
     @Environment(\.layoutDirection) private var direction
     var body:some View {
         Canvas { context,size in
-            context.withCGContext { pose.draw($0,size,skin) }
+            context.withCGContext { pose.draw($0,size,style ?? skin) }
         }.scaleEffect(x:direction == .rightToLeft ? -1 : 1,y:1)
     }
 }
@@ -209,6 +210,7 @@ struct Cap:View {
     var spinning = false
     var entrance = false
     var tour = false
+    var page = 0
     var onHold:(()->Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduce
     @Environment(\.layoutDirection) private var direction
@@ -216,6 +218,7 @@ struct Cap:View {
     @StateObject private var motion = Tilt()
     @State private var sensor = HatPose()
     @State private var birth:Date?
+    @State private var glide:Date?
     @State private var tapped:Date?
     @State private var turn:Date?
     @State private var stop:Date?
@@ -244,6 +247,12 @@ struct Cap:View {
                 down = 38*decay
             }
         }
+        if let glide,!reduce {
+            let t = min(1,max(0,now.timeIntervalSince(glide)/0.275))
+            pose.angle += 0.20*sin(.pi*t)
+            pose.shine = t
+            down -= 7*sin(.pi*t)
+        }
         if let tapped,!reduce {
             let t = min(1,max(0,now.timeIntervalSince(tapped)/0.59)), e = (1-t)*(1-t)
             pose.angle = 1.05*sin(2.12 * .pi*t)*e
@@ -259,7 +268,7 @@ struct Cap:View {
         return CapArt(pose:pose).scaleEffect(scale).offset(y:down)
     }
     var body:some View {
-        TimelineView(.animation(paused:reduce || phase != .active || (birth == nil && tapped == nil && turn == nil))) { t in
+        TimelineView(.animation(paused:reduce || phase != .active || (birth == nil && tapped == nil && turn == nil && glide == nil))) { t in
             draw(t.date)
         }
         .contentShape(Rectangle())
@@ -270,6 +279,10 @@ struct Cap:View {
         .onDisappear { visible = false; motion.stop() }
         .onChange(of:phase) { updateMotion() }
         .onChange(of:reduce) { updateMotion() }
+        .onChange(of:page) { if tour && !reduce { glide = Date() } }
+        .task(id:glide) {
+            if glide != nil { try? await Task.sleep(for:.milliseconds(275)); if !Task.isCancelled { glide = nil } }
+        }
         .task(id:birth) {
             if birth != nil { try? await Task.sleep(for:.milliseconds(1050)); if !Task.isCancelled { birth = nil } }
         }

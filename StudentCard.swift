@@ -189,7 +189,7 @@ struct StudentCard:View {
     var body:some View {
         VStack(alignment:.leading,spacing:20) {
             HStack {
-                Text(tr("Student card","بطاقة الطالب")).font(face(34,700)).tracking(-1.3)
+                Text(tr("Student card","بطاقة الطالب")).font(face(35,600)).tracking(ar ? 0 : -1.3).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer()
                 Button(action:expand) { Image(systemName:"viewfinder").font(.title2).frame(width:44,height:44).background(tileColor,in:Circle()) }
                     .foregroundStyle(ink).accessibilityLabel(tr("Expand","تكبير"))
@@ -198,17 +198,21 @@ struct StudentCard:View {
                 let rect = g.frame(in:.global)
                 if let artwork {
                     Button(action:expand) { CardSurface(artwork:artwork,width:g.size.width) }.buttonStyle(.plain)
-                        .accessibilityLabel(tr("Student card","بطاقة الطالب"))
+                        .accessibilityLabel(tr("Student card","بطاقة الطالب")).accessibilityHint(tr("Personal copy. Use your university card for identification.","استخدم بطاقة الجامعة لإثبات الهوية."))
                         .rotation3DEffect(.degrees(x),axis:(x:0,y:1,z:0))
                         .rotation3DEffect(.degrees(-y),axis:(x:1,y:0,z:0))
                         .opacity(zoom == nil ? 1 : 0)
                         .onChange(of:rect,initial:true) { frame = rect }
+                        .task {
+                            #if DEBUG && targetEnvironment(simulator)
+                            if store.preview && previewPage == "expanded" {
+                                try? await Task.sleep(for:.milliseconds(500))
+                                if !Task.isCancelled { expand() }
+                            }
+                            #endif
+                        }
                 }
             }.aspectRatio(1000.0/630,contentMode:.fit)
-            HStack {
-                Image(systemName:"info.circle")
-                Text(tr("Use your university card for identification.","استخدم بطاقة الجامعة لإثبات الهوية."))
-            }.font(face(15)).foregroundStyle(muted)
             VStack(alignment:.leading,spacing:9) {
                 Text(tr("Enrollment details","بيانات التسجيل")).font(face(16)).foregroundStyle(muted)
                 VStack(spacing:0) {

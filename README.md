@@ -1,6 +1,6 @@
 # Progres Pro for iOS · Android 4.7.8 port
 
-Independent SwiftUI client for iOS 17 and later. This is source for testing. The app is not affiliated with WebEtu. Windows checks cover parsing, packaging and the launcher. Xcode compilation and behavior on a physical phone are unverified.
+Independent SwiftUI client for iOS 17 and later. This is source for testing. The app is not affiliated with WebEtu. Windows checks cover parsing, packaging and the launcher. The Actions workflow compiles the simulator target on macOS. Device-only behavior needs a physical iPhone.
 
 ## From Windows
 
@@ -9,7 +9,7 @@ Independent SwiftUI client for iOS 17 and later. This is source for testing. The
 3. Check the username, repository and public file list in Build-Windows.ps1. Typing PUBLIC publishes the source, artwork and workflow in your public ProgresPro-iOS repository. The launcher only updates a repository it previously created for that username on this PC. It stops if a different repository already has that name. Keep the source and artwork private if you do not have permission to publish them.
 4. Leave the launcher open. The job uses a standard GitHub-hosted macOS runner and skips private repositories. No paid runner, Apple signing secret or live university account is needed. Standard public repository Actions runner pricing is described at https://docs.github.com/en/billing/concepts/product-billing/github-actions.
 5. The launcher opens Preview-RUNNUMBER beside the scripts. On GitHub you can also go to Actions → iPhone preview → your run → Artifacts → Progres-iPhone-preview within a day. The workflow_dispatch option allows rerunning from Actions.
-6. After a successful run, open the PNGs on Windows. The workflow also attempts a launch.mp4 recording. The nested ProgresPro-Simulator.zip contains a simulator .app for the runner architecture. Windows and Android cannot install this file. This is not a signed iPhone IPA or a remote interactive session. If a build fails, check the first compiler error in Actions and diagnostics.txt when available.
+6. After a successful run, open the PNGs on Windows. The workflow records launch.mp4 from the iPhone home screen through onboarding and a simulated sign-in. The rehearsal uses synthetic records and runs only in Debug on the simulator. The springboard.png screenshot shows the installed app icon. The nested ProgresPro-Simulator.zip contains a simulator .app for the runner architecture. Windows and Android cannot install this file. This is not a signed iPhone IPA or a remote interactive session. If a build fails, check the first compiler error in Actions and diagnostics.txt when available.
 
 ## Features and test plan
 

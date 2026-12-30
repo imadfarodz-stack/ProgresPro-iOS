@@ -30,7 +30,7 @@ extension Semester {
         d.archive = [Entry("2025/2026 · S2","Semester average","15.50"),Entry("Physics","2025/2026 · S2","17"),Entry("Analysis","2025/2026 · S2","14")]
         d.services?["groups"] = [Entry("02",term,"A")]
         var test = Entry("Physics",term,"09:00")
-        test.date = Date(timeIntervalSinceNow:86400)
+        test.date = Date(timeIntervalSinceNow:313240)
         d.services?["dates"] = [test]
         d.services?["courses"] = d.exams
         return d
