@@ -36,7 +36,8 @@ jobs:
           test -x "$app/PlugIns/MarksWidget.appex/MarksWidget"
           ditto -c -k --keepParent "$app" preview/ProgresPro-Simulator.zip
           echo "APP_PATH=$app" >> "$GITHUB_ENV"
-      - name: Run iPhone previews with synthetic data
+      - name: Boot an available iPhone and install the build
+        timeout-minutes: 6
         run: |
           set -euo pipefail
           device=$(xcrun simctl list devices available -j | python3 -c '
@@ -46,16 +47,17 @@ jobs:
                    for k,group in devices.items() if ".iOS-" in k
                    for d in group if d["name"].startswith("iPhone")]
           print(max(choices)[2])')
+          echo "Booting $device"
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$APP_PATH"
-          export SIMCTL_CHILD_SCREEN=tour
-          xcrun simctl io "$device" recordVideo --codec=h264 preview/launch.mp4 &
-          recorder=$!
-          sleep 2
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+      - name: Capture 14 simulator screens with synthetic data
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          device="$DEVICE"
           xcrun simctl launch "$device" studio.maded.ProgresPro
-          sleep 6
-          kill -INT "$recorder" || true
-          wait "$recorder" || true
+          sleep 7
           for screen in tour sign-in home marks assessment card schedule more rewind calculator skins dates archive arabic; do
             export SIMCTL_CHILD_SCREEN="$screen"
             if [[ "$screen" != tour ]]; then
@@ -68,6 +70,27 @@ jobs:
             test -s "preview/$screen.png"
             xcrun simctl spawn "$device" launchctl list | grep -F 'studio.maded.ProgresPro'
           done
+      - name: Record launch with a bounded shutdown
+        timeout-minutes: 2
+        run: |
+          python3 - <<'PY'
+          import os, signal, subprocess, time
+          device = os.environ["DEVICE"]
+          sim = ["xcrun","simctl"]
+          subprocess.run(sim+["terminate",device,"studio.maded.ProgresPro"],timeout=15)
+          with subprocess.Popen(sim+["io",device,"recordVideo","--codec=h264","preview/launch.mp4"],start_new_session=True) as recorder:
+              try:
+                  time.sleep(2)
+                  subprocess.run(sim+["launch",device,"studio.maded.ProgresPro","-seen","NO","-arabic","NO"],timeout=25,check=True)
+                  time.sleep(8)
+              finally:
+                  for sig in (signal.SIGINT,signal.SIGTERM,signal.SIGKILL):
+                      if recorder.poll() is not None: break
+                      os.killpg(recorder.pid,sig)
+                      try: recorder.wait(timeout=8)
+                      except subprocess.TimeoutExpired: pass
+          PY
+          test -s preview/launch.mp4
       - name: Report compile errors
         if: failure()
         run: |
