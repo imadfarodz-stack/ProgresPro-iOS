@@ -11,6 +11,14 @@ Independent SwiftUI client for iOS 17 and later. This is source for testing. The
 5. The launcher opens Preview-RUNNUMBER beside the scripts. On GitHub you can also go to Actions → iPhone preview → your run → Artifacts → Progres-iPhone-preview within a day. Pushes use the standard macOS 26 Intel runner. For an Arm simulator build, select Run workflow in Actions and check Apple Silicon. The screenshots and video work on Windows with either runner.
 6. After a successful run, open the PNGs on Windows. The workflow records launch.mp4 from the iPhone home screen through onboarding and a simulated sign-in. The rehearsal uses synthetic records and runs only in Debug on the simulator. The springboard.png screenshot shows the installed app icon. The nested ProgresPro-Simulator.zip contains a simulator .app for the runner architecture. Windows and Android cannot install this file. This is not a signed iPhone IPA or a remote interactive session. If a build fails, check the first compiler error in Actions and diagnostics.txt when available.
 
+## Physical iPhone testing from Windows
+
+In Actions, open the iPhone preview workflow. Its separate device job builds the Release app for iPhoneOS arm64. Download the Progres-iPhone-IPA artifact and extract the outer ZIP once. The .ipa is unsigned. Each tester must sign it for their own iPhone. It cannot be installed by tapping a link in Safari.
+
+For a personal test on iOS 17 or newer, use a trusted PC and [Sideloadly](https://sideloadly.io/). Follow the Windows prerequisites on its site, connect the unlocked iPhone by USB, trust the computer, select the iPhone and drop the IPA into Sideloadly. Use your own Apple Account locally and choose Start. Only trust your own developer profile and enable Developer Mode if prompted. Never send credentials or verification codes to the developer. Free [personal provisioning](https://developer.apple.com/help/account/basics/about-your-developer-account) lasts seven days. Refresh before expiry or sign and install the same build again.
+
+The personal IPA omits the optional Home Screen marks widget because it uses a shared App Group. The full Xcode project and simulator build keep it. The device workflow does not use signing secrets, publish a store release or upload the IPA to a website.
+
 ## Features and test plan
 
 - The simulator runs a drawing intro, four onboarding slides, sign-in, a fixture dashboard, exam and assessment pages, card, timetable, More, rewind, calculator, skins, exam dates, archive and Arabic overview. Fixture checks cover zero and pending marks, counts, exam date parsing and Codable persistence. These tests run in the simulator only. No production account is used.

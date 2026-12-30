@@ -7,7 +7,12 @@ import WidgetKit
 
 enum Snapshot {
     static let group = "group.studio.maded.ProgresPro"
+    static let widgetInstalled:Bool = {
+        guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
+        return FileManager.default.fileExists(atPath:plugins.appendingPathComponent("MarksWidget.appex").path)
+    }()
     static func publish(_ data:Semester?) {
+        guard widgetInstalled else { return }
         guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:group) else { return }
         let url = dir.appendingPathComponent("counts.json")
         if let data {

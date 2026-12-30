@@ -472,7 +472,7 @@ struct Dashboard:View {
         Group {
             HStack { heading(page.title); theme }
             profile.padding(15).overlay(RoundedRectangle(cornerRadius:22).stroke(rule))
-            menu(tr("Preferences","التفضيلات"),["language","appearance","lock","alerts","quick","skins","widget"])
+            menu(tr("Preferences","التفضيلات"),["language","appearance","lock","alerts","quick","skins"] + (Snapshot.widgetInstalled ? ["widget"] : []))
             menu(tr("University","الجامعة"),["other","campus","card","schedule","calculator","archive","rewind","compare"])
             menu(tr("Application","التطبيق"),["feedback","about"])
             signOut

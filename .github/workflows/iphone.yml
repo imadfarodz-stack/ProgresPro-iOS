@@ -18,6 +18,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  device:
+    # Only creates an unsigned device build. Each tester signs locally.
+    if: github.event.repository.private == false
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compile Progres Pro for physical iPhones
+        run: |
+          set -euo pipefail
+          xcodebuild -project ProgresPro.xcodeproj -target ProgresPro \
+            -configuration Release -sdk iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            SYMROOT="$RUNNER_TEMP/products" OBJROOT="$RUNNER_TEMP/objects" build
+      - name: Assemble and check the personal testing IPA
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/phone"
+          app="$out/Payload/ProgresPro.app"
+          mkdir -p "$app"
+          # The independent phone build does not need the shared App Group.
+          rsync -a --exclude '/PlugIns/' "$RUNNER_TEMP/products/Release-iphoneos/ProgresPro.app/" "$app/"
+          cd "$out"
+          test -x "$app/ProgresPro"
+          test -s "$app/Assets.car"
+          test -s "$app/university.png"
+          test -s "$app/id_base.png"
+          test ! -e "$app/PlugIns"
+          plutil -extract CFBundleSupportedPlatforms.0 raw "$app/Info.plist" | grep -x iPhoneOS
+          xcrun lipo -verify_arch arm64 "$app/ProgresPro"
+          xcrun vtool -show-build "$app/ProgresPro" | grep -E 'platform +IOS$'
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
+          ipa="Progres-Pro-$version.ipa"
+          /usr/bin/zip -qr -y "$ipa" Payload
+          /usr/bin/unzip -tq "$ipa"
+          shasum -a 256 "$ipa"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Progres-iPhone-IPA
+          path: ${{ runner.temp }}/phone/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
   simulator:
     if: github.event.repository.private == false
     runs-on: ${{ inputs.apple_silicon && 'macos-latest' || 'macos-26-intel' }}
