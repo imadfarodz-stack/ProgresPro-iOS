@@ -154,7 +154,8 @@ struct StudentCard:View {
     @Environment(\.accessibilityReduceMotion) var reduce
     @AppStorage("arabic") var ar = false
     @StateObject private var motion = Tilt()
-    @State private var x = 0.0, y = 0.0
+    @State private var x = 0.0
+    @State private var y = 0.0
     @State private var code:UIImage?
     @State private var artwork:UIImage?
     @State private var showCode = false

@@ -156,8 +156,12 @@ private struct Welcome:View {
     @AppStorage("seen") private var seen = false
     @AppStorage("arabic") private var ar = false
     @State private var slide = 0
-    @State private var number = "", password = ""
-    @State private var visible = false, another = false, remove = false, arrived = false
+    @State private var number = ""
+    @State private var password = ""
+    @State private var visible = false
+    @State private var another = false
+    @State private var remove = false
+    @State private var arrived = false
     @Environment(\.accessibilityReduceMotion) private var reduce
     @FocusState private var focused:Bool
     @State private var unlocking = false
